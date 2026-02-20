@@ -1,0 +1,152 @@
+{
+  "name": "Telegram: лучшие предложения",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message", "callback_query"],
+        "additionalFields": {}
+      },
+      "id": "telegram-trigger",
+      "name": "Telegram: входящие",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "is-city",
+              "leftValue": "={{ $json.message?.text || $json.callback_query?.data }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ]
+        }
+      },
+      "id": "has-message",
+      "name": "Есть текст/кнопка?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "url": "=http://api:3000/api/offers/best",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "city",
+              "value": "={{ $json.message?.text || $json.callback_query?.data || 'Москва' }}"
+            },
+            {
+              "name": "limit",
+              "value": "5"
+            }
+          ]
+        }
+      },
+      "id": "get-offers",
+      "name": "API: лучшие предложения",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.first().json?.offers || [];\nconst chatId = $('Telegram: входящие').first().json.message?.chat?.id || $('Telegram: входящие').first().json.callback_query?.message?.chat?.id;\nconst text = items.length > 0\n  ? items.map((o, i) => `${i+1}. ${o.address || 'Нет адреса'} — ${o.price?.toLocaleString('ru')} ₽`).join('\\n')\n  : 'Предложений не найдено.';\nreturn { json: { chatId, text } };"
+      },
+      "id": "format-message",
+      "name": "Форматирование ответа",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "telegram-send",
+      "name": "Telegram: отправить",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.1,
+      "position": [1130, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram: входящие": {
+      "main": [
+        [
+          {
+            "node": "Есть текст/кнопка?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Есть текст/кнопка?": {
+      "main": [
+        [
+          {
+            "node": "API: лучшие предложения",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API: лучшие предложения": {
+      "main": [
+        [
+          {
+            "node": "Форматирование ответа",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Форматирование ответа": {
+      "main": [
+        [
+          {
+            "node": "Telegram: отправить",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

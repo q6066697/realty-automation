@@ -1,0 +1,139 @@
+{
+  "name": "Заявки → Bitrix24 CRM",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook/lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-lead",
+      "name": "Webhook: новая заявка",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "lead-incoming"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nreturn {\n  json: {\n    name: body.name || 'Без имени',\n    phone: body.phone || '',\n    email: body.email || '',\n    message: body.message || '',\n    source: body.source || 'website',\n    offer_id: body.offer_id || null\n  }\n};"
+      },
+      "id": "prepare-data",
+      "name": "Подготовка данных",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "resource": "lead",
+        "additionalFields": {
+          "fields": {
+            "TITLE": "={{ $json.name }}",
+            "NAME": "={{ $json.name.split(' ')[0] || $json.name }}",
+            "PHONE": [{"VALUE": "={{ $json.phone }}", "VALUE_TYPE": "WORK"}],
+            "EMAIL": [{"VALUE": "={{ $json.email }}", "VALUE_TYPE": "WORK"}],
+            "COMMENTS": "={{ $json.message }}\n\nИсточник: " + $json.source,
+            "SOURCE_ID": "WEB"
+          }
+        }
+      },
+      "id": "bitrix-create-lead",
+      "name": "Bitrix24: создать лид",
+      "type": "n8n-nodes-base.bitrix",
+      "typeVersion": 1,
+      "position": [690, 300],
+      "credentials": {
+        "bitrixApi": {
+          "id": "bitrix24",
+          "name": "Bitrix24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead-id",
+              "name": "bitrixLeadId",
+              "value": "={{ $json.result }}",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "set-response",
+      "name": "Формирование ответа",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.3,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, leadId: $json.bitrixLeadId } }}",
+        "options": {}
+      },
+      "id": "respond-webhook",
+      "name": "Ответ Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1130, 300]
+    }
+  ],
+  "connections": {
+    "Webhook: новая заявка": {
+      "main": [
+        [
+          {
+            "node": "Подготовка данных",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подготовка данных": {
+      "main": [
+        [
+          {
+            "node": "Bitrix24: создать лид",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bitrix24: создать лид": {
+      "main": [
+        [
+          {
+            "node": "Формирование ответа",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Формирование ответа": {
+      "main": [
+        [
+          {
+            "node": "Ответ Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

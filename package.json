@@ -1,0 +1,10 @@
+{
+  "name": "realty-automation",
+  "private": true,
+  "scripts": {
+    "api": "cd api && npm run dev",
+    "bot": "cd telegram-bot && npm run dev",
+    "api:build": "cd api && npm run build",
+    "bot:build": "cd telegram-bot && npm run build"
+  }
+}
